@@ -243,8 +243,8 @@ document.addEventListener('keydown',e=>{
  if(F.tab==='quiz'){if(/^[a-d]$/i.test(e.key))pick(e.key.toUpperCase());else if(e.key==='Enter'&&S.pick){e.preventDefault();act('next')}else if(e.key==='ArrowLeft')back();else if(e.key==='ArrowRight')act(S.pick?'next':'skip')}
  else{if(e.key===' '){e.preventDefault();flip()}else if(S.flip&&/^[123]$/.test(e.key))rate(+e.key);else if(e.key==='ArrowRight')act('skip');else if(e.key==='ArrowLeft')back()}
 });
-let UI=load('toeic-ui',{collapsed:false,z:1.15});
-function applyUI(){document.body.classList.toggle('collapsed',UI.collapsed);document.documentElement.style.setProperty('--z',UI.z);$('#tgl').textContent=UI.collapsed?'☰ 展開選單':'◀ 收合選單';save('toeic-ui',UI)}
+let UI=load('toeic-ui2',{collapsed:true,z:1.15});
+function applyUI(){document.body.classList.toggle('collapsed',UI.collapsed);document.documentElement.style.setProperty('--z',UI.z);$('#tgl').textContent=UI.collapsed?'☰ 展開選單':'◀ 收合選單';save('toeic-ui2',UI)}
 $('#tgl').onclick=()=>{UI.collapsed=!UI.collapsed;applyUI()};
 $('#fm').onclick=()=>{UI.z=Math.max(.9,+(UI.z-.15).toFixed(2));applyUI()};
 $('#fp').onclick=()=>{UI.z=Math.min(2,+(UI.z+.15).toFixed(2));applyUI()};
