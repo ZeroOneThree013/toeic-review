@@ -18,7 +18,14 @@ aside .lbl{width:100%;font-size:13px}
 aside button{padding:5px 10px;font-size:14px}
 #tabs{flex-direction:column;align-items:stretch;padding-bottom:10px;border-bottom:1px solid var(--line)}
 #tabs button{text-align:left;padding:9px 12px}
-main{flex:1;min-width:0;max-width:820px;padding:0 0 140px}
+main{flex:1;min-width:0;max-width:860px;padding:0 0 140px;font-size:calc(17px*var(--z,1))}
+.topbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:16px}
+.topbar .sp{flex:1}
+.topbar button{padding:6px 12px}
+body.collapsed aside{display:none}
+body.collapsed .layout{max-width:1040px}
+body.collapsed main{max-width:none}
+.photo{max-height:calc(340px*var(--z,1))}
 @media(max-width:820px){.layout{flex-direction:column}aside{width:100%;position:static;max-height:none}#tabs{flex-direction:row;flex-wrap:wrap}}
 h1{font-size:22px;margin:4px 0 12px}
 button,input{font:inherit;color:inherit}
@@ -30,17 +37,17 @@ button.on{background:var(--pri);border-color:var(--pri);color:var(--card);font-w
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:14px;box-shadow:0 6px 20px #0000000d}
 .face{cursor:pointer;min-height:240px}
 .tag{color:var(--sub);font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:center}
-.stem{font-size:20px;margin:12px 0;font-weight:600}
+.stem{font-size:1.3em;margin:12px 0;font-weight:600}
 .photo{display:block;max-width:100%;max-height:340px;margin:12px auto;border-radius:10px}
 .photo.thumb{width:200px}
 .opt{display:block;width:100%;text-align:left;margin:7px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:transparent}
 .opt.ok{border-color:var(--ok);background:var(--okbg)}
 .opt.bad{border-color:var(--bad);background:var(--badbg)}
-.opt small{display:block;color:var(--sub);font-size:14px}
-.ans{background:var(--okbg);border:2px solid var(--ok);border-radius:14px;padding:14px 18px;margin:14px 0;font-size:21px;font-weight:600}
-.ans small{display:block;font-size:16px;font-weight:400}
+.opt small{display:block;color:var(--sub);font-size:.85em}
+.ans{background:var(--okbg);border:2px solid var(--ok);border-radius:14px;padding:14px 18px;margin:14px 0;font-size:1.3em;font-weight:600}
+.ans small{display:block;font-size:.78em;font-weight:400}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}
-.box{border-left:3px solid var(--line);padding:2px 0 2px 14px;margin:10px 0;font-size:15px}
+.box{border-left:3px solid var(--line);padding:2px 0 2px 14px;margin:10px 0;font-size:.95em}
 details{margin:10px 0}summary{cursor:pointer;color:var(--pri)}
 .rate{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .rate button{padding:12px 4px;font-weight:600}
@@ -65,7 +72,7 @@ input[type=search]{background:var(--card);border:1px solid var(--line);border-ra
 <aside><h1>TOEIC 看題背答案</h1>
 <div class="row" id="tabs"></div>
 <div id="filters"></div></aside>
-<main><div id="view"></div></main>
+<main><div class="topbar"><button id="tgl"></button><span class="sp"></span><span style="color:var(--sub);font-size:14px">題目大小</span><button id="fm">A−</button><button id="fp">A＋</button></div><div id="view"></div></main>
 </div>
 <div id="player"><span id="pname"></span><button data-seek="-10">⏪ 10秒</button><audio id="au" controls preload="metadata"></audio><button data-seek="10">10秒 ⏩</button></div>
 <div id="modal"><button>✕ 關閉 (Esc)</button><div></div></div>
@@ -236,6 +243,12 @@ document.addEventListener('keydown',e=>{
  if(F.tab==='quiz'){if(/^[a-d]$/i.test(e.key))pick(e.key.toUpperCase());else if(e.key==='Enter'&&S.pick){e.preventDefault();act('next')}else if(e.key==='ArrowLeft')back();else if(e.key==='ArrowRight')act(S.pick?'next':'skip')}
  else{if(e.key===' '){e.preventDefault();flip()}else if(S.flip&&/^[123]$/.test(e.key))rate(+e.key);else if(e.key==='ArrowRight')act('skip');else if(e.key==='ArrowLeft')back()}
 });
+let UI=load('toeic-ui',{collapsed:false,z:1.15});
+function applyUI(){document.body.classList.toggle('collapsed',UI.collapsed);document.documentElement.style.setProperty('--z',UI.z);$('#tgl').textContent=UI.collapsed?'☰ 展開選單':'◀ 收合選單';save('toeic-ui',UI)}
+$('#tgl').onclick=()=>{UI.collapsed=!UI.collapsed;applyUI()};
+$('#fm').onclick=()=>{UI.z=Math.max(.9,+(UI.z-.15).toFixed(2));applyUI()};
+$('#fp').onclick=()=>{UI.z=Math.min(2,+(UI.z+.15).toFixed(2));applyUI()};
+applyUI();
 render();
 </script>
 </body>
