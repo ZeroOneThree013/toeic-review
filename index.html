@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TOEIC 看題背答案</title>
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--ink:#222440;--sub:#6b6e8a;--line:#e2e4f0;--pri:#4b53d6;--ok:#1d8a55;--okbg:#e4f5ec;--bad:#c63d4f;--badbg:#fdeaec;--mid:#a86a00;--midbg:#fff2d9}
+@media(prefers-color-scheme:dark){:root{--bg:#14152a;--card:#1f2140;--ink:#eceefb;--sub:#a3a6c4;--line:#343760;--pri:#8e95ff;--ok:#5fd39b;--okbg:#17392b;--bad:#ff8b99;--badbg:#44202a;--mid:#ffc565;--midbg:#43331a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI","Microsoft JhengHei",sans-serif}
+main{max-width:820px;margin:0 auto;padding:16px 16px 140px}
+h1{font-size:22px;margin:4px 0 12px}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--pri)}
+button.on{background:var(--pri);border-color:var(--pri);color:var(--card);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.lbl{color:var(--sub);width:44px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:14px;box-shadow:0 6px 20px #0000000d}
+.face{cursor:pointer;min-height:240px}
+.tag{color:var(--sub);font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.stem{font-size:20px;margin:12px 0;font-weight:600}
+.photo{display:block;max-width:100%;max-height:340px;margin:12px auto;border-radius:10px}
+.photo.thumb{width:200px}
+.opt{display:block;width:100%;text-align:left;margin:7px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:transparent}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}
+.opt.bad{border-color:var(--bad);background:var(--badbg)}
+.opt small{display:block;color:var(--sub);font-size:14px}
+.ans{background:var(--okbg);border:2px solid var(--ok);border-radius:14px;padding:14px 18px;margin:14px 0;font-size:21px;font-weight:600}
+.ans small{display:block;font-size:16px;font-weight:400}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.box{border-left:3px solid var(--line);padding:2px 0 2px 14px;margin:10px 0;font-size:15px}
+details{margin:10px 0}summary{cursor:pointer;color:var(--pri)}
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rate button{padding:12px 4px;font-weight:600}
+.r1{background:var(--badbg);color:var(--bad)}.r2{background:var(--midbg);color:var(--mid)}.r3{background:var(--okbg);color:var(--ok)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:6px 0 12px}.bar i{display:block;height:100%;background:var(--pri);border-radius:3px}
+.hint{color:var(--sub);font-size:13px;text-align:center;margin-top:12px}
+.big{font-size:32px;text-align:center;margin:56px 0 12px;font-weight:700}
+#player{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 12px;display:none;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+#player audio{width:min(460px,100%)}
+#modal{position:fixed;inset:0;background:#000c;overflow:auto;display:none;padding:16px;text-align:center;z-index:5}
+#modal img{max-width:min(920px,100%);display:block;margin:12px auto;background:#fff}
+#modal button{position:fixed;right:20px;top:14px}
+input[type=search]{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;flex:1}
+</style>
+</head>
+<body>
+<main>
+<h1>TOEIC 看題背答案</h1>
+<div class="row" id="tabs"></div>
+<div id="filters"></div>
+<div id="view"></div>
+</main>
+<div id="player"><span id="pname"></span><button data-seek="-10">⏪ 10秒</button><audio id="au" controls preload="metadata"></audio><button data-seek="10">10秒 ⏩</button></div>
+<div id="modal"><button>✕ 關閉 (Esc)</button><div></div></div>
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector(s), D=window.DATA;
+if(!D){$('#view').textContent='找不到 data.js，請確認它和 index.html 在同一個資料夾。';throw 0}
+// 把混進英文原文的中文移到翻譯區，避免作答前先看到
+const isZh=l=>{const c=(l.match(/[\u4e00-\u9fff]/g)||[]).length;return c>0&&c*3>=(l.match(/[A-Za-z]/g)||[]).length};
+D.g.forEach(g=>{const L=g.en.split('\n'),i=L.findIndex(isZh);if(i>=0){g.zh=[L.slice(i).join('\n'),g.zh].filter(Boolean).join('\n');g.en=L.slice(0,i).join('\n').trim()}});
+const G=Object.fromEntries(D.g.map(g=>[g.id,g]));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let st=load('toeic-st',{}), star=load('toeic-star',{});
+let F=Object.assign({tab:'card',tests:[13],parts:[1,2,3,4,5,6,7],range:'all',shuffle:false,opts:true,rev:false},load('toeic-f',{}));
+let S=null, search='', limit=50;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const key=q=>F.tab==='vocab'?'v:'+q.w.toLowerCase():q.t+'-'+q.n;
+const PN={1:'照片描述',2:'應答問題',3:'簡短對話',4:'簡短獨白',5:'單句填空',6:'段落填空',7:'閱讀測驗'};
+function pool(){
+ const src=F.tab==='vocab'?D.v:D.q;
+ return src.filter(q=>F.tests.includes(q.t)&&(F.tab==='vocab'||F.parts.includes(q.p))&&(F.range==='all'||(F.range==='star'?star[key(q)]:(st[key(q)]||0)===+F.range)));
+}
+function start(){
+ let a=pool().slice();
+ if(F.shuffle)for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
+ S={queue:a,total:a.length,done:0,flip:false,pick:null,right:0,wrong:[]};
+}
+function zhParts(q){
+ const L=q.tr.split('\n'), o={}, head=[], tail=[]; let seen=false,last='';
+ const want=q.p===2?'C':'D';
+ for(const l of L){
+  const m=l.match(/^\s*[\(（]?([A-Da-d])(?:\s*[\.．、\)）]|\s)\s*(.*)$/), k=m&&m[1].toUpperCase();
+  if(k&&!o[k]&&k<=want){o[k]=m[2];seen=true;last=k}
+  else if(!seen)head.push(l); else if(last!==want&&l.trim())o[last]+=l; else tail.push(l);
+ }
+ return {head:head.join('\n').trim(),o,tail:tail.join('\n').trim()};
+}
+const say=t=>`<button data-say="${esc(t)}" title="朗讀">🔊</button>`;
+const pagesBtn=q=>{const p=[...new Set([...(q.g?G[q.g].pg:[]),...q.pg])].sort((a,b)=>a-b);return `<button data-pages="${q.t}:${p}">📄 看 PDF 原稿</button>`};
+function context(q,open){
+ const g=q.g&&G[q.g]; if(!g)return '';
+ const name=q.p<5?'聽力原文':'文章';
+ return `<details ${open?'open':''} data-keep><summary>${name}（${esc(g.head.replace(/refer to.*/i,'').trim())}）</summary><div class="box pre">${esc(g.en)}</div></details>`;
+}
+function front(q){
+ return (q.img?`<img class="photo ${q.thumb?'thumb':''}" src="${q.img}" alt="第${q.n}題照片">`+(q.thumb?'<div class="hint">這張照片在原 PDF 裡只有小縮圖</div>':''):'')
+ +context(q,q.p>=6)+(q.q?`<div class="stem">${esc(q.q)} ${say(q.q)}</div>`:'<div class="stem">'+(q.p===6?`文章空格 (${q.n}) 應填入？`:'哪一句描述正確？')+'</div>');
+}
+function explain(q){
+ const z=zhParts(q), g=q.g&&G[q.g];
+ const e=[z.tail,q.ex].filter(Boolean).join('\n\n');
+ return (e?`<div class="box pre"><b>解析</b>\n${esc(e)}</div>`:'')
+ +(g&&g.zh?`<details data-keep><summary>文章／原文的中文翻譯與單字</summary><div class="box pre">${esc(g.zh)}</div></details>`:'');
+}
+function options(q,mode){
+ const z=zhParts(q);
+ return Object.entries(q.o).map(([k,v])=>{
+  let c='';if(mode){if(k===q.a)c='ok';else if(S&&k===S.pick&&F.tab==='quiz')c='bad'}
+  return `<button class="opt ${c}" ${mode===0?`data-pick="${k}"`:''}>(${k}) ${esc(v)}${mode&&z.o[k]?`<small>${esc(z.o[k])}</small>`:''}</button>`}).join('');
+}
+const tagline=q=>`<div class="tag"><span>第 ${q.t} 回 · 第 ${q.n} 題 · Part ${q.p} ${PN[q.p]}</span><button data-star="${key(q)}">${star[key(q)]?'★ 已收藏':'☆ 收藏'}</button></div>`;
+function card(){
+ const q=S.queue[0], z=zhParts(q);
+ let h=`<div class="card face" data-flip>${tagline(q)}`;
+ if(!S.flip) h+=front(q)+(F.opts?Object.entries(q.o).map(([k,v])=>`<div class="opt">(${k}) ${esc(v)}</div>`).join(''):'')+'<div class="hint">先在心裡（或唸出來）回答，再點卡片或按空白鍵看答案</div>';
+ else h+=front(q)+`<div class="ans">(${q.a}) ${esc(q.o[q.a])} ${say(q.o[q.a])}<small>${esc(z.o[q.a]||'')}</small></div>`+(z.head?`<div class="pre">${esc(z.head)}</div>`:'')+explain(q)+`<details data-keep><summary>全部選項與翻譯</summary>${options(q,1)}</details>`+pagesBtn(q);
+ h+='</div>';
+ h+=S.flip?'<div class="rate"><button class="r1" data-rate="1">1　不熟（馬上再考）</button><button class="r2" data-rate="2">2　模糊（等下再考）</button><button class="r3" data-rate="3">3　記住了</button></div>':'<div class="row" style="justify-content:center"><button class="on" data-act="flip">看答案</button><button data-act="skip">跳過 →</button></div>';
+ return h;
+}
+function quiz(){
+ const q=S.queue[0], p=S.pick;
+ return `<div class="card">${tagline(q)}${front(q)}${options(q,p?1:0)}${p?`<div class="ans" ${p===q.a?'':'style="border-color:var(--bad);background:var(--badbg)"'}>${p===q.a?'✔ 答對了':'✘ 答錯了，正解是 ('+q.a+')'}</div>${zhParts(q).head?`<div class="pre">${esc(zhParts(q).head)}</div>`:''}${explain(q)}${pagesBtn(q)}`:''}</div>${p?'<div class="row" style="justify-content:center"><button class="on" data-act="next">下一題 (Enter)</button></div>':'<div class="hint">可按鍵盤 A / B / C / D 作答</div>'}`;
+}
+function vocab(){
+ const v=S.queue[0], f=F.rev?v.d:v.w, b=F.rev?v.w:v.d;
+ return `<div class="card face" data-flip><div class="tag"><span>第 ${v.t} 回 · 出自第 ${v.n} 題</span><button data-star="${key(v)}">${star[key(v)]?'★ 已收藏':'☆ 收藏'}</button></div><div class="big">${esc(f)}</div><div style="text-align:center">${F.rev?'':say(v.w)}</div>${S.flip?`<div class="ans" style="text-align:center">${esc(b)} <small>${esc(v.pos)}</small>${F.rev?say(v.w):''}</div>`:'<div class="hint">點卡片或按空白鍵看答案</div>'}</div>`+(S.flip?'<div class="rate"><button class="r1" data-rate="1">1　不熟</button><button class="r2" data-rate="2">2　模糊</button><button class="r3" data-rate="3">3　記住了</button></div>':'<div class="row" style="justify-content:center"><button class="on" data-act="flip">看答案</button><button data-act="skip">跳過 →</button></div>');
+}
+function listBody(){
+ const s=search.toLowerCase();
+ const a=pool().filter(q=>!s||(q.q+' '+Object.values(q.o).join(' ')+' '+q.tr).toLowerCase().includes(s));
+ return `<div class="hint">共 ${a.length} 題，點「答案」展開</div>`+a.slice(0,limit).map(q=>{const z=zhParts(q);return `<div class="card">${tagline(q)}${front(q)}<details data-keep><summary>答案</summary><div class="ans">(${q.a}) ${esc(q.o[q.a])}<small>${esc(z.o[q.a]||'')}</small></div>${options(q,1)}${explain(q)}${pagesBtn(q)}</details></div>`}).join('')+(a.length>limit?'<div class="row" style="justify-content:center"><button data-act="more">顯示更多</button></div>':'');
+}
+function chips(label,name,items,sel){return `<div class="row"><span class="lbl">${label}</span>${items.map(([v,t])=>`<button class="${sel(v)?'on':''}" data-f="${name}" data-v="${v}">${t}</button>`).join('')}</div>`}
+function render(){
+ save('toeic-f',F);
+ $('#tabs').innerHTML=[['card','🃏 翻卡背誦'],['quiz','✅ 選擇測驗'],['vocab','🔤 單字卡'],['list','📚 題目總覽']].map(([v,t])=>`<button class="${F.tab===v?'on':''}" data-tab="${v}">${t}</button>`).join('');
+ let h=chips('回數','tests',[13,14,15,16].map(t=>[t,'第'+t+'回']),v=>F.tests.includes(v));
+ if(F.tab!=='vocab')h+=chips('題型','parts',[1,2,3,4,5,6,7].map(p=>[p,'P'+p+' '+PN[p]]),v=>F.parts.includes(v));
+ const src=F.tab==='vocab'?D.v:D.q, base=src.filter(q=>F.tests.includes(q.t)&&(F.tab==='vocab'||F.parts.includes(q.p)));
+ const c=r=>base.filter(q=>r==='all'?1:r==='star'?star[key(q)]:(st[key(q)]||0)===+r).length;
+ h+=chips('範圍','range',[['all','全部'],['0','沒背過'],['1','不熟'],['2','模糊'],['3','記住了'],['star','★收藏']].map(([v,t])=>[v,t+' '+c(v)]),v=>F.range===v);
+ h+=`<div class="row"><span class="lbl">設定</span><button class="${F.shuffle?'on':''}" data-t="shuffle">🔀 隨機順序</button>${F.tab==='card'?`<button class="${F.opts?'on':''}" data-t="opts">正面顯示選項</button>`:''}${F.tab==='vocab'?`<button class="${F.rev?'on':''}" data-t="rev">看中文背英文</button>`:''}${F.tab!=='list'?'<button data-act="restart">↻ 重新開始</button>':''}<button data-act="reset">清除紀錄</button></div>`;
+ $('#filters').innerHTML=h;
+ draw();
+}
+function draw(){
+ const V=$('#view');
+ if(F.tab==='list'){V.innerHTML=`<div class="row"><input type="search" id="q" placeholder="搜尋英文或中文…" value="${esc(search)}"></div><div id="lb">${listBody()}</div>`;player(null);return}
+ if(!S)start();
+ if(!S.queue.length){V.innerHTML=`<div class="card" style="text-align:center">${S.total?`<div class="big">🎉 本輪完成</div><p>${F.tab==='quiz'?`答對 ${S.right} / ${S.total} 題。答錯的題目已標為「不熟」。`:`${S.total} 張全部記住了！`}</p><button class="on" data-act="restart">再來一輪</button>`:'<p>這個範圍目前沒有內容，換一個回數、題型或範圍試試。</p>'}</div>`;player(null);return}
+ V.innerHTML=`<div class="hint">已完成 ${S.done} / ${S.total}${F.tab==='quiz'?'　答對 '+S.right:''}</div><div class="bar"><i style="width:${S.done/S.total*100}%"></i></div>`+(F.tab==='card'?card():F.tab==='quiz'?quiz():vocab());
+ player(F.tab==='vocab'?null:S.queue[0]);
+}
+let cur=0;
+let noAudio=false;
+$('#au').addEventListener('error',()=>{noAudio=true;$('#player').style.display='none'});
+function player(q){
+ const au=$('#au');
+ if(noAudio||!q||q.p>4){$('#player').style.display='none';au.pause();return}
+ $('#player').style.display='flex';
+ if(cur!==q.t){cur=q.t;au.src=`audio/${q.t}.mp3`;au.onloadedmetadata=()=>{au.currentTime=load('toeic-au'+q.t,0)};$('#pname').textContent=`第${q.t}回整回音檔`}
+}
+$('#au').addEventListener('timeupdate',e=>{if(e.target.currentTime>0)save('toeic-au'+cur,e.target.currentTime)});
+function flip(){S.flip=!S.flip;draw()}
+function advance(){S.flip=false;S.pick=null;draw();window.scrollTo(0,0)}
+function rate(r){
+ const q=S.queue.shift();st[key(q)]=r;save('toeic-st',st);
+ if(r===3)S.done++;else S.queue.splice(Math.min(r===1?3:10,S.queue.length),0,q);
+ render();advance();
+}
+function pick(k){
+ if(S.pick)return;const q=S.queue[0];if(!q.o[k])return;S.pick=k;
+ if(k===q.a){S.right++;st[key(q)]=st[key(q)]===1?2:3}else st[key(q)]=1;
+ save('toeic-st',st);draw();
+}
+function act(a){
+ if(a==='flip')flip();
+ if(a==='skip'){S.queue.push(S.queue.shift());advance()}
+ if(a==='next'){S.queue.shift();S.done++;render();advance()}
+ if(a==='restart'){S=null;render()}
+ if(a==='more'){limit+=50;$('#lb').innerHTML=listBody()}
+ if(a==='reset'&&confirm('確定清除所有背誦紀錄與收藏？')){st={};star={};save('toeic-st',st);save('toeic-star',star);S=null;render()}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button'), d=b&&b.dataset;
+ if(e.target.closest('#modal')){if(b)$('#modal').style.display='none';return}
+ if(!b){if(e.target.closest('[data-flip]')&&!e.target.closest('details,.box')&&!String(getSelection()))flip();return}
+ if(d.tab){F.tab=d.tab;S=null;limit=50;render()}
+ else if(d.f){const n=d.f;if(n==='range')F.range=d.v;else{const v=+d.v,a=F[n],all=n==='tests'?4:7;
+   if(a.length===all)F[n]=[v];else if(a.includes(v)){if(a.length>1)F[n]=a.filter(x=>x!==v);else F[n]=n==='tests'?[13,14,15,16]:[1,2,3,4,5,6,7]}else F[n]=[...a,v]}
+   S=null;limit=50;render()}
+ else if(d.t){F[d.t]=!F[d.t];if(d.t==='shuffle')S=null;render()}
+ else if(d.star){star[d.star]=!star[d.star];if(!star[d.star])delete star[d.star];save('toeic-star',star);b.textContent=star[d.star]?'★ 已收藏':'☆ 收藏'}
+ else if(d.say){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(d.say.replace(/_+/g,' blank '));u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}
+ else if(d.pages){const[t,p]=d.pages.split(':');$('#modal div').innerHTML=p.split(',').map(n=>`<img src="pages/${t}-${n}.jpg" alt="第${n}頁">`).join('');$('#modal').style.display='block';$('#modal').scrollTop=0}
+ else if(d.pick)pick(d.pick);
+ else if(d.rate)rate(+d.rate);
+ else if(d.seek)$('#au').currentTime+=+d.seek;
+ else if(d.act)act(d.act);
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){search=e.target.value;limit=50;$('#lb').innerHTML=listBody()}});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){$('#modal').style.display='none';return}
+ if($('#modal').style.display==='block'||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,audio,summary')||F.tab==='list'||!S||!S.queue.length)return;
+ if(F.tab==='quiz'){if(/^[a-d]$/i.test(e.key))pick(e.key.toUpperCase());else if(e.key==='Enter'&&S.pick){e.preventDefault();act('next')}}
+ else{if(e.key===' '){e.preventDefault();flip()}else if(S.flip&&/^[123]$/.test(e.key))rate(+e.key);else if(e.key==='ArrowRight')act('skip')}
+});
+render();
+</script>
+</body>
+</html>
